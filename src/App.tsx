@@ -35,7 +35,7 @@ const App = () => {
             return null;
         }
         return (
-            <Suspense fallback={<div>Loading...</div>}>
+            <Suspense fallback={<div className="p-20 text-[11px] text-muted">Loading...</div>}>
                 <item.element />
             </Suspense>
         );
@@ -48,7 +48,7 @@ const App = () => {
                 <RouteChangeListener></RouteChangeListener>
                 <QueryParamProvider adapter={ReactRouter6Adapter}>
                     <div className="h-full flex flex-col justify-between">
-                        <TopBar curPathName={curPathName}></TopBar>
+                        <TopBar />
                         <Routes>
                             {router().routes.map((item) => (
                                 <Route key={item.path} path={item.path} element={renderRouteItem(item)}></Route>

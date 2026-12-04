@@ -16,6 +16,11 @@ const router = () => {
 
     const allRoutes: MyRoute[] = [
         {
+            path: "/",
+            title: "主页",
+            element: Main,
+        },
+        {
             path: "/Login",
             title: "登录",
             element: Login,
@@ -26,7 +31,7 @@ const router = () => {
             element: Main,
         },
         {
-            path: "/404",
+            path: "*",
             title: "404",
             element: NotFound,
         },
