@@ -1,0 +1,77 @@
+body {
+    padding: 0;
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+}
+
+#root {
+    width: 100%;
+    height: 100%;
+}
+
+a {
+    font-weight: 500;
+    color: #646cff;
+    text-decoration: inherit;
+}
+a:hover {
+    color: #535bf2;
+}
+
+h1 {
+    font-size: 3.2em;
+    line-height: 1.1;
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        color: #213547;
+        background-color: #ffffff;
+    }
+    a:hover {
+        color: #747bff;
+    }
+    button {
+        background-color: #f9f9f9;
+    }
+}
+
+/* 设置滚动条的宽度 */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+/* 设置滚动条轨道的样式 */
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+/* 设置滚动条的样式 */
+::-webkit-scrollbar-thumb {
+    background: #bbb;
+    border-radius: 4px;
+}
+
+/* 设置滚动条在鼠标悬停时的样式 */
+::-webkit-scrollbar-thumb:hover {
+    background: #aaa;
+}
+
+.text-bold {
+    font-weight: bold;
+}
+
+.border-common-gray {
+    border: 1px solid #e8e8e8;
+}
+
+.text-ellipsis-3 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3; /* 限制文本行数为3行 */
+    line-clamp: 3; /* 限制文本行数为3行 */
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
