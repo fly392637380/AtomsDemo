@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LayoutTemplate, Loader2 } from "./icons";
+import { injectNavigationGuard } from "@/utils/previewGuard";
 
 /**
  * Demo 级沙箱策略：
@@ -21,7 +22,7 @@ type PreviewIframeProps = {
     emptyDescription?: string;
 };
 
-// 通用 iframe 预览组件：负责 srcDoc 渲染、加载提示与空内容提示
+// 通用 iframe 预览组件：负责 srcDoc 渲染、加载提示、空内容提示与导航兜底
 const PreviewIframe = ({
     html,
     title = "应用预览",
@@ -31,6 +32,9 @@ const PreviewIframe = ({
     emptyDescription = "当前还没有可渲染的页面，生成完成后会自动显示在这里。",
 }: PreviewIframeProps) => {
     const isEmpty = useMemo(() => html.trim().length === 0, [html]);
+    // 渲染前注入导航保护，避免生成页的锚点/相对链接把 iframe 导航出 srcDoc
+    const guardedHtml = useMemo(() => injectNavigationGuard(html), [html]);
+    const iframeRef = useRef<HTMLIFrameElement>(null);
     const [loading, setLoading] = useState(!isEmpty);
     // 每次 html 变化都重建 iframe，确保加载态重新出现且不残留上一个文档
     const [renderKey, setRenderKey] = useState(0);
@@ -43,6 +47,22 @@ const PreviewIframe = ({
         setLoading(true);
         setRenderKey((key) => key + 1);
     }, [html, isEmpty]);
+
+    // 兜底：正常 srcdoc 是 opaque origin，父页面读不到 contentDocument（返回 null）。
+    // 一旦能读到文档，说明 iframe 被导航到了同源页面（通常是工作台自身），需要恢复 srcDoc。
+    const handleLoad = () => {
+        setLoading(false);
+        try {
+            const doc = iframeRef.current?.contentDocument;
+            if (doc) {
+                console.warn("[preview] iframe 被导航离开 srcDoc，正在恢复预览");
+                setLoading(true);
+                setRenderKey((key) => key + 1);
+            }
+        } catch {
+            // 跨源访问抛错属于正常情况（opaque origin）
+        }
+    };
 
     if (isEmpty) {
         return (
@@ -61,13 +81,14 @@ const PreviewIframe = ({
     return (
         <div className={`relative overflow-hidden bg-[#0a0a0c] ${className}`}>
             <iframe
+                ref={iframeRef}
                 key={renderKey}
                 title={title}
-                srcDoc={html}
+                srcDoc={guardedHtml}
                 sandbox={sandbox}
                 loading="eager"
                 referrerPolicy="no-referrer"
-                onLoad={() => setLoading(false)}
+                onLoad={handleLoad}
                 className="w-full h-full border-0 bg-white"
             />
             {loading && (

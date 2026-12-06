@@ -73,7 +73,7 @@ export const renderTemplate = (html: string, input: TemplateRenderInput) => {
         .replace(/\{\{ACCENT\}\}/g, accent);
 };
 
-// 暂不接入 AI：按提示词关键词选择一套写死的模板，未命中时按序号轮换
+// 暂不接入 AI 时的降级策略：按提示词关键词选择一套写死的模板，未命中时按序号轮换
 export const pickTemplate = (prompt: string, fallbackIndex = 0): TestTemplate => {
     if (/看板|数据|报表|dashboard|saas|指标/i.test(prompt)) {
         return TEST_TEMPLATES.find((item) => item.id === "dashboard") ?? TEST_TEMPLATES[0];
@@ -86,3 +86,9 @@ export const pickTemplate = (prompt: string, fallbackIndex = 0): TestTemplate =>
     }
     return TEST_TEMPLATES[fallbackIndex % TEST_TEMPLATES.length];
 };
+
+// 判断记录是否是内置模板产物（用于持久化迁移刷新旧版本 HTML）
+export const findBuiltInTemplate = (previewUrl: string, title: string) =>
+    TEST_TEMPLATES.find((item) => item.previewUrl === previewUrl) ??
+    TEST_TEMPLATES.find((item) => item.title === title) ??
+    null;

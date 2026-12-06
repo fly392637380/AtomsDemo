@@ -1,18 +1,20 @@
 import { useState } from "react";
+import { Modal } from "antd";
 import PreviewCanvas from "./PreviewCanvas";
 import CodeView from "./CodeView";
 import { CodeSkeleton, PreviewEmpty, PreviewError, PreviewLoading } from "./PreviewStates";
-import { DeviceMode, HistoryItem, PreviewTab, PreviewViewState } from "./types";
-import { formatRelativeTime } from "./format";
-import { Code2, Download, LayoutTemplate, Monitor, Smartphone, Tablet } from "@/components/icons";
+import { DeviceMode, PreviewTab } from "./types";
+import { Project } from "@/store/projectStore";
+import { formatRelativeTime } from "@/utils/datetime";
+import { canExport, downloadHtml } from "@/utils/exportHtml";
+import { Code2, Download, LayoutTemplate, Monitor, Smartphone, Tablet, Trash2 } from "@/components/icons";
 
 type PreviewPanelProps = {
-    state: PreviewViewState;
-    activeItem: HistoryItem | null;
+    project: Project | null;
     tab: PreviewTab;
     onTabChange: (tab: PreviewTab) => void;
-    onUseExample: (prompt: string) => void;
     onRetry: () => void;
+    onDelete: () => void;
     onToast: (text: string) => void;
 };
 
@@ -22,12 +24,31 @@ const DEVICE_OPTIONS: { key: DeviceMode; icon: typeof Monitor; label: string }[]
     { key: "mobile", icon: Smartphone, label: "手机" },
 ];
 
-const PreviewPanel = ({ state, activeItem, tab, onTabChange, onUseExample, onRetry, onToast }: PreviewPanelProps) => {
+// 右侧：预览 / 代码双标签，状态由项目的 lastHTML 与 status 推导
+const PreviewPanel = ({ project, tab, onTabChange, onRetry, onDelete, onToast }: PreviewPanelProps) => {
     const [device, setDevice] = useState<DeviceMode>("desktop");
     const [previewKey, setPreviewKey] = useState(0);
-    const isReady = state === "ready";
-    const isBusy = state === "loading";
-    const previewUrl = activeItem?.previewUrl ?? "sandbox://atoms-demo";
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const isBusy = project?.status === "generating";
+    const isReady = Boolean(project?.lastHTML) && project?.status !== "failed";
+    const isError = project?.status === "failed";
+    const exportable = canExport(project?.lastHTML);
+
+    const handleExport = () => {
+        if (!project || !exportable) {
+            onToast("当前没有可导出的页面代码");
+            return;
+        }
+        downloadHtml(project.lastHTML, project.name);
+        console.log("[Export] 导出:", project.name, project.lastHTML.length);
+        onToast("已导出 HTML 文件");
+    };
+
+    const handleConfirmDelete = () => {
+        setDeleteOpen(false);
+        onDelete();
+    };
+    const previewUrl = project?.previewUrl ?? "sandbox://atoms-demo";
 
     const handleCopy = async (code: string) => {
         try {
@@ -39,23 +60,36 @@ const PreviewPanel = ({ state, activeItem, tab, onTabChange, onUseExample, onRet
         }
     };
 
+    const renderEmpty = () => (
+        <PreviewEmpty
+            onUseExample={(prompt) => {
+                console.log("[Preview] 使用示例:", prompt);
+                onToast("请在左侧输入框描述需求后发送");
+            }}
+        />
+    );
+
     const renderBody = () => {
         if (tab === "code") {
             if (isBusy) return <CodeSkeleton />;
-            if (isReady) return <CodeView html={activeItem?.html ?? ""} title={activeItem?.title ?? "App"} onCopy={handleCopy} />;
-            if (state === "error") {
-                return <PreviewError description="代码生成中断，暂无可展示的文件。" onRetry={onRetry} />;
+            if (isReady) {
+                return <CodeView html={project?.lastHTML ?? ""} title={project?.name ?? "App"} onCopy={handleCopy} />;
             }
-            return <PreviewEmpty onUseExample={onUseExample} />;
+            if (isError) {
+                return (
+                    <PreviewError description={project?.error ?? "处理中断，暂无可展示的文件。"} onRetry={onRetry} />
+                );
+            }
+            return renderEmpty();
         }
 
         if (isBusy) return <PreviewLoading />;
         if (isReady) {
             return (
                 <PreviewCanvas
-                    key={`${activeItem?.id ?? "preview"}-${previewKey}`}
+                    key={`${project?.id ?? "preview"}-${previewKey}`}
                     url={previewUrl}
-                    html={activeItem?.html ?? ""}
+                    html={project?.lastHTML ?? ""}
                     device={device}
                     onRefresh={() => {
                         console.log("[Preview] 刷新预览");
@@ -65,15 +99,15 @@ const PreviewPanel = ({ state, activeItem, tab, onTabChange, onUseExample, onRet
                 />
             );
         }
-        if (state === "error") {
+        if (isError) {
             return (
                 <PreviewError
-                    description="沙箱在构建过程中退出，可能是生成内容不完整或超时。可重新生成或切换到代码查看已产出部分。"
+                    description={project?.error ?? "处理失败，可在左侧重新描述需求。"}
                     onRetry={onRetry}
                 />
             );
         }
-        return <PreviewEmpty onUseExample={onUseExample} />;
+        return renderEmpty();
     };
 
     return (
@@ -110,15 +144,15 @@ const PreviewPanel = ({ state, activeItem, tab, onTabChange, onUseExample, onRet
                             <span>Workspace</span>
                             <span className="w-2 h-2 rounded-full bg-line" />
                             <span className="truncate normal-case tracking-[0.02em] text-[9.5px]">
-                                {activeItem ? activeItem.title : "未命名应用"}
+                                {project?.name ?? "未选择项目"}
                             </span>
                         </div>
                         <div className="mt-3 flex items-center gap-6 text-[9.5px] text-muted/60">
                             <span className="truncate">{previewUrl}</span>
-                            {activeItem && (
+                            {project && (
                                 <>
                                     <span className="w-2 h-2 rounded-full bg-line shrink-0" />
-                                    <span className="shrink-0">{formatRelativeTime(activeItem.createdAt)}</span>
+                                    <span className="shrink-0">{formatRelativeTime(project.updatedAt)}</span>
                                 </>
                             )}
                         </div>
@@ -150,23 +184,68 @@ const PreviewPanel = ({ state, activeItem, tab, onTabChange, onUseExample, onRet
 
                     <button
                         type="button"
-                        onClick={() => onToast("发布功能将在接入生成流程后开放")}
-                        className="flex items-center gap-5 h-28 px-12 rounded-lg border border-line text-[10px] text-muted hover:text-white hover:border-white/25 transition-colors"
+                        onClick={handleExport}
+                        disabled={!exportable}
+                        className="flex items-center gap-5 h-28 px-12 rounded-lg border border-line text-[10px] text-muted hover:text-white hover:border-white/25 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-muted disabled:hover:border-line transition-colors"
                     >
                         <Download size={11} />
                         <span className="hidden sm:inline">导出</span>
                     </button>
                     <button
                         type="button"
-                        onClick={() => onToast("发布功能将在接入生成流程后开放")}
-                        className="h-28 px-14 rounded-lg bg-white text-black text-[10px] font-medium hover:bg-accent-soft transition-colors"
+                        onClick={() => {
+                            if (!project) return;
+                            setDeleteOpen(true);
+                        }}
+                        disabled={!project}
+                        className="flex items-center gap-5 h-28 px-14 rounded-lg bg-red-500/90 text-white text-[10px] font-medium hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
-                        发布
+                        <Trash2 size={11} />
+                        删除
                     </button>
                 </div>
             </div>
 
             <div className="flex-1 min-h-0 p-16 bg-base">{renderBody()}</div>
+
+            <Modal
+                open={deleteOpen}
+                title={null}
+                footer={null}
+                closable={false}
+                centered
+                width={360}
+                onCancel={() => setDeleteOpen(false)}
+                styles={{
+                    content: { background: "#131317", border: "1px solid #1f1f24" },
+                    mask: { background: "rgba(0,0,0,0.6)" },
+                }}
+            >
+                <div className="pt-4">
+                    <h3 className="text-[15px] font-semibold text-white">删除项目</h3>
+                    <p className="mt-8 text-[10.5px] leading-[1.9] text-muted/75">
+                        确定删除「<span className="text-white/90">{project?.name}</span>」吗？
+                        <br />
+                        该项目的对话记录与生成的页面代码都会被移除，此操作不可撤销。
+                    </p>
+                    <div className="mt-20 flex items-center justify-end gap-8">
+                        <button
+                            type="button"
+                            onClick={() => setDeleteOpen(false)}
+                            className="h-32 px-16 rounded-lg border border-line text-[10.5px] text-muted hover:text-white hover:border-white/25 transition-colors"
+                        >
+                            取消
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleConfirmDelete}
+                            className="h-32 px-18 rounded-lg bg-red-500 text-white text-[10.5px] font-medium hover:bg-red-400 transition-colors"
+                        >
+                            确认删除
+                        </button>
+                    </div>
+                </div>
+            </Modal>
         </section>
     );
 };

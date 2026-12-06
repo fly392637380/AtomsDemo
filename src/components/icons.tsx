@@ -213,3 +213,11 @@ export const Download = (p: IconProps) => (
         <path d="M4 18.4h16" />
     </Svg>
 );
+
+export const Trash2 = (p: IconProps) => (
+    <Svg {...p}>
+        <path d="M4 6.6h16M9.4 6.6V4.4a1.2 1.2 0 0 1 1.2-1.2h2.8a1.2 1.2 0 0 1 1.2 1.2v2.2" />
+        <path d="M6.4 6.6v12.4a1.8 1.8 0 0 0 1.8 1.8h7.6a1.8 1.8 0 0 0 1.8-1.8V6.6" />
+        <path d="M10.4 10.6v6M13.6 10.6v6" />
+    </Svg>
+);

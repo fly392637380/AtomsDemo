@@ -6,6 +6,7 @@ import { AtomsMark, ChevronDown, CheckCircle2, Eye, EyeOff, KeyRound } from "./i
 const TopBar = () => {
     const apiKey = useSessionStore((s) => s.apiKey);
     const setApiKey = useSessionStore((s) => s.setApiKey);
+    const clearApiKey = useSessionStore((s) => s.clearApiKey);
     const [visible, setVisible] = useState(false);
 
     const handleKeyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -52,12 +53,24 @@ const TopBar = () => {
                     >
                         {visible ? <EyeOff size={14} /> : <Eye size={14} />}
                     </button>
-                    {apiKey && <CheckCircle2 size={13} className="text-emerald-400/80" />}
+                    {apiKey && (
+                        <>
+                            <CheckCircle2 size={13} className="text-emerald-400/80" />
+                            <button
+                                type="button"
+                                onClick={clearApiKey}
+                                className="text-[9.5px] text-muted/80 hover:text-red-300 transition-colors whitespace-nowrap"
+                                aria-label="清除 API Key"
+                            >
+                                清除
+                            </button>
+                        </>
+                    )}
                 </label>
 
                 <div className="hidden sm:flex items-center gap-6 text-[10px] text-muted/80">
                     <span className="w-4 h-4 rounded-full border border-muted/40" />
-                    仅保存在当前会话
+                    Key 已保存在本地
                 </div>
 
                 <div className="w-px h-22 bg-line hidden sm:block" />
