@@ -46,7 +46,7 @@ const CodeView = ({ html, title, onCopy }: CodeViewProps) => {
             {
                 path: "README.md",
                 lang: "MD",
-                content: `# ${title}\n\n由 Atoms Demo 生成（当前为写死的测试模板，尚未接入 AI）。\n\n- 产物：单文件 HTML + 内联 CSS\n- 预览：srcDoc 沙箱渲染\n- 存储：localStorage 持久化\n`,
+                content: `# ${title}\n\n由 Coding Demo 生成（当前为写死的测试模板，尚未接入 AI）。\n\n- 产物：单文件 HTML + 内联 CSS\n- 预览：srcDoc 沙箱渲染\n- 存储：localStorage 持久化\n`,
             },
         ],
         [html, title],
@@ -58,9 +58,7 @@ const CodeView = ({ html, title, onCopy }: CodeViewProps) => {
     return (
         <div className="h-full flex min-h-0 rounded-xl overflow-hidden border border-line bg-[#0a0a0d]">
             <div className="hidden lg:flex w-180 shrink-0 border-r border-line bg-panel/70 flex-col">
-                <div className="h-32 shrink-0 flex items-center px-12 border-b border-line text-[8.5px] tracking-[0.16em] uppercase text-muted/60">
-                    Files
-                </div>
+                <div className="h-32 shrink-0 flex items-center px-12 border-b border-line text-[8.5px] tracking-[0.16em] uppercase text-muted/60">Files</div>
                 <div className="flex-1 overflow-y-auto py-8 px-6">
                     <div className="mb-4 px-7 text-[8.5px] text-muted/40 tracking-[0.1em] uppercase">Generated</div>
                     {files.map((file) => {
@@ -74,15 +72,10 @@ const CodeView = ({ html, title, onCopy }: CodeViewProps) => {
                                     console.log("[CodeView] 选择文件:", file.path);
                                 }}
                                 className={`w-full text-left flex items-center gap-6 h-24 px-7 rounded-md transition-colors ${
-                                    active
-                                        ? "bg-accent/[0.08] text-white"
-                                        : "text-muted/70 hover:bg-white/[0.03] hover:text-white/85"
+                                    active ? "bg-accent/[0.08] text-white" : "text-muted/70 hover:bg-white/[0.03] hover:text-white/85"
                                 }`}
                             >
-                                <FileCode2
-                                    size={11}
-                                    className={active ? "text-accent shrink-0" : "text-muted/50 shrink-0"}
-                                />
+                                <FileCode2 size={11} className={active ? "text-accent shrink-0" : "text-muted/50 shrink-0"} />
                                 <span className="truncate text-[9.5px]">{file.path}</span>
                             </button>
                         );
@@ -114,9 +107,7 @@ const CodeView = ({ html, title, onCopy }: CodeViewProps) => {
                             ))}
                         </select>
                         <span className="hidden lg:block truncate text-[10px] text-white/85">{selected.path}</span>
-                        <span className="shrink-0 px-5 h-16 inline-flex items-center rounded border border-line text-[8px] text-muted/60">
-                            {selected.lang}
-                        </span>
+                        <span className="shrink-0 px-5 h-16 inline-flex items-center rounded border border-line text-[8px] text-muted/60">{selected.lang}</span>
                     </div>
                     <button
                         type="button"

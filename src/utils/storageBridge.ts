@@ -7,18 +7,18 @@
  *
  * - 读：使用渲染时同步内联的快照（getItem 是同步 API，不能异步向父页面要数据）
  * - 写：更新内存副本，再通过 postMessage 通知父页面落库
- * - 隔离：父页面按 atoms-demo-app-storage:<projectId>:<area> 分开存放，应用之间互不干扰
+ * - 隔离：父页面按 coding-demo-app-storage:<projectId>:<area> 分开存放，应用之间互不干扰
  *
  * 导出文件时会剥离这段垫片（见 exportHtml.ts），导出后使用浏览器原生存储。
  */
 
-export const STORAGE_BRIDGE_MARKER = "__atoms_storage_bridge__";
-export const STORAGE_BRIDGE_MESSAGE = "atoms-demo:storage";
+export const STORAGE_BRIDGE_MARKER = "__coding_storage_bridge__";
+export const STORAGE_BRIDGE_MESSAGE = "coding-demo:storage";
 
 export type StorageArea = "local" | "session";
 export type StorageMap = Record<string, string>;
 
-const STORAGE_KEY_PREFIX = "atoms-demo-app-storage";
+const STORAGE_KEY_PREFIX = "coding-demo-app-storage";
 /** 单个项目单个区域的存储上限，防止生成页面把 localStorage 写爆 */
 const MAX_AREA_BYTES = 512 * 1024;
 const MAX_VALUE_BYTES = 128 * 1024;
@@ -59,12 +59,7 @@ const persistAppStorage = (projectId: string, area: StorageArea, map: StorageMap
 };
 
 /** 写入或删除单个键：value 传 null 表示删除 */
-export const writeAppStorageEntry = (
-    projectId: string,
-    area: StorageArea,
-    key: string,
-    value: string | null,
-): void => {
+export const writeAppStorageEntry = (projectId: string, area: StorageArea, key: string, value: string | null): void => {
     if (value !== null && value.length > MAX_VALUE_BYTES) {
         console.warn(`[storageBridge] 键 ${key} 的值过大，本次写入被丢弃`);
         return;
@@ -101,10 +96,7 @@ const serializeForScript = (data: unknown): string =>
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029");
 
-const buildBridgeScript = (
-    projectId: string,
-    snapshot: { local: StorageMap; session: StorageMap },
-): string => `<script>
+const buildBridgeScript = (projectId: string, snapshot: { local: StorageMap; session: StorageMap }): string => `<script>
 /* ${STORAGE_BRIDGE_MARKER} */
 (function () {
   var PROJECT_ID = ${serializeForScript(projectId)};

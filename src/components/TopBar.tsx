@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSessionStore } from "@/store/sessionStore";
-import { AtomsMark, ChevronDown, CheckCircle2, Eye, EyeOff, KeyRound } from "./icons";
+import { CodingMark, ChevronDown, CheckCircle2, Eye, EyeOff, KeyRound } from "./icons";
 
 // 顶部状态栏：品牌标识 + API Key 输入 + 象征性的 test 用户
 const TopBar = () => {
@@ -18,9 +18,9 @@ const TopBar = () => {
             <div className="flex items-center gap-10 min-w-0">
                 <div className="flex items-center gap-9">
                     <span className="grid place-items-center w-30 h-30 rounded-lg bg-white text-black">
-                        <AtomsMark size={19} />
+                        <CodingMark size={19} />
                     </span>
-                    <span className="text-[13.5px] font-semibold tracking-[0.02em] text-white whitespace-nowrap">Atoms Demo</span>
+                    <span className="text-[13.5px] font-semibold tracking-[0.02em] text-white whitespace-nowrap">Coding Demo</span>
                     <span className="hidden sm:inline-flex items-center h-19 px-7 rounded-full border border-line text-[9.5px] tracking-[0.14em] uppercase text-muted">
                         Beta
                     </span>

@@ -9,7 +9,7 @@ type SessionState = {
     clearApiKey: () => void;
 };
 
-export const SESSION_STORAGE_KEY = "atoms-demo-settings";
+export const SESSION_STORAGE_KEY = "coding-demo-settings";
 
 export const useSessionStore = create<SessionState>()(
     persist(

@@ -50,7 +50,7 @@ const PreviewPanel = ({ project, activeHtml, tab, onTabChange, onRetry, onDelete
         setDeleteOpen(false);
         onDelete();
     };
-    const previewUrl = project?.previewUrl ?? "sandbox://atoms-demo";
+    const previewUrl = project?.previewUrl ?? "sandbox://coding-demo";
 
     const handleCopy = async (code: string) => {
         try {
@@ -78,9 +78,7 @@ const PreviewPanel = ({ project, activeHtml, tab, onTabChange, onRetry, onDelete
                 return <CodeView html={activeHtml} title={project?.name ?? "App"} onCopy={handleCopy} />;
             }
             if (isError) {
-                return (
-                    <PreviewError description={project?.error ?? "处理中断，暂无可展示的文件。"} onRetry={onRetry} />
-                );
+                return <PreviewError description={project?.error ?? "处理中断，暂无可展示的文件。"} onRetry={onRetry} />;
             }
             return renderEmpty();
         }
@@ -103,12 +101,7 @@ const PreviewPanel = ({ project, activeHtml, tab, onTabChange, onRetry, onDelete
             );
         }
         if (isError) {
-            return (
-                <PreviewError
-                    description={project?.error ?? "处理失败，可在左侧重新描述需求。"}
-                    onRetry={onRetry}
-                />
-            );
+            return <PreviewError description={project?.error ?? "处理失败，可在左侧重新描述需求。"} onRetry={onRetry} />;
         }
         return renderEmpty();
     };
@@ -146,9 +139,7 @@ const PreviewPanel = ({ project, activeHtml, tab, onTabChange, onRetry, onDelete
                         <div className="flex items-center gap-6 text-[9px] tracking-[0.14em] uppercase text-muted/55">
                             <span>Workspace</span>
                             <span className="w-2 h-2 rounded-full bg-line" />
-                            <span className="truncate normal-case tracking-[0.02em] text-[9.5px]">
-                                {project?.name ?? "未选择项目"}
-                            </span>
+                            <span className="truncate normal-case tracking-[0.02em] text-[9.5px]">{project?.name ?? "未选择项目"}</span>
                         </div>
                         <div className="mt-3 flex items-center gap-6 text-[9.5px] text-muted/60">
                             <span className="truncate">{previewUrl}</span>
@@ -174,9 +165,7 @@ const PreviewPanel = ({ project, activeHtml, tab, onTabChange, onRetry, onDelete
                                 }}
                                 disabled={tab === "code"}
                                 className={`grid place-items-center w-26 h-26 rounded-md transition-colors disabled:opacity-30 ${
-                                    device === key && tab === "preview"
-                                        ? "bg-white/[0.08] text-white"
-                                        : "text-muted hover:text-white/85"
+                                    device === key && tab === "preview" ? "bg-white/[0.08] text-white" : "text-muted hover:text-white/85"
                                 }`}
                                 aria-label={`${label}视图`}
                             >

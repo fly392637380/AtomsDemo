@@ -1,4 +1,4 @@
-# Atoms Demo
+# Coding Demo
 
 AI 驱动的单页应用生成器：描述需求 → 大模型生成单文件 HTML → 沙箱 iframe 预览，历史记录本地持久化。
 
@@ -50,20 +50,20 @@ docker compose down
 不用 compose：
 
 ```bash
-docker build -t atoms-demo .
-docker run -d -p 8080:80 --name atoms-demo atoms-demo
+docker build -t coding-demo .
+docker run -d -p 8080:80 --name coding-demo coding-demo
 ```
 
 镜像为多阶段构建：Node 20 Alpine 构建前端 → Nginx stable-alpine 托管 `dist/` 并反向代理 `/api`。
 
 ## Nginx 配置要点（`nginx.conf`）
 
-| 配置 | 说明 |
-| --- | --- |
-| `location /assets/` | 带 hash 的产物长缓存（1 年 immutable） |
-| `location /api/` | `proxy_pass https://api.deepseek.com/anthropic/`，`x-api-key` / `anthropic-version` 原样透传 |
-| `location /` | SPA 路由回退到 `index.html` |
-| 超时 | `proxy_read_timeout 180s`，适配整页生成耗时 |
+| 配置                | 说明                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `location /assets/` | 带 hash 的产物长缓存（1 年 immutable）                                                       |
+| `location /api/`    | `proxy_pass https://api.deepseek.com/anthropic/`，`x-api-key` / `anthropic-version` 原样透传 |
+| `location /`        | SPA 路由回退到 `index.html`                                                                  |
+| 超时                | `proxy_read_timeout 180s`，适配整页生成耗时                                                  |
 
 Nginx 不读取也不注入任何 Key；`Origin` / `Referer` 会被改写以通过上游校验。
 

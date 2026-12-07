@@ -6,12 +6,7 @@ export type IconProps = {
     strokeWidth?: number;
 };
 
-const Svg = ({
-    size = 16,
-    className,
-    strokeWidth = 1.7,
-    children,
-}: IconProps & { children: React.ReactNode }) => (
+const Svg = ({ size = 16, className, strokeWidth = 1.7, children }: IconProps & { children: React.ReactNode }) => (
     <svg
         width={size}
         height={size}
@@ -28,20 +23,11 @@ const Svg = ({
     </svg>
 );
 
-export const AtomsMark = ({ size = 24, className }: IconProps) => (
+export const CodingMark = ({ size = 24, className }: IconProps) => (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
         <circle cx="16" cy="16" r="2.6" fill="currentColor" />
         <ellipse cx="16" cy="16" rx="13" ry="5.4" stroke="currentColor" strokeWidth="1.3" transform="rotate(45 16 16)" />
-        <ellipse
-            cx="16"
-            cy="16"
-            rx="13"
-            ry="5.4"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            opacity="0.5"
-            transform="rotate(-45 16 16)"
-        />
+        <ellipse cx="16" cy="16" rx="13" ry="5.4" stroke="currentColor" strokeWidth="1.3" opacity="0.5" transform="rotate(-45 16 16)" />
     </svg>
 );
 

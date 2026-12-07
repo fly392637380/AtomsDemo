@@ -1,10 +1,10 @@
 services:
-    atoms-demo:
+    coding-demo:
         build:
             context: .
             dockerfile: Dockerfile
-        image: atoms-demo:latest
-        container_name: atoms-demo
+        image: coding-demo:latest
+        container_name: coding-demo
         restart: unless-stopped
         ports:
             # 宿主机 8083 -> 容器内 nginx 80

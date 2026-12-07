@@ -54,8 +54,8 @@ type ProjectsState = {
     seedProjects: () => void;
 };
 
-export const PROJECTS_STORAGE_KEY = "atoms-demo-projects";
-const LEGACY_HISTORY_KEY = "atoms-demo-history";
+export const PROJECTS_STORAGE_KEY = "coding-demo-projects";
+const LEGACY_HISTORY_KEY = "coding-demo-history";
 /** v3：每轮对话保存 lastHTML，项目不再单独存整份代码 */
 const STORAGE_VERSION = 3;
 
@@ -123,9 +123,7 @@ const readLegacyProjects = (): Project[] => {
             const name = record.title || "未命名项目";
             const html = record.html ?? "";
             const versionId = newId();
-            const messages: ChatMessage[] = [
-                { id: newId(), role: "user", content: record.prompt ?? "", createdAt, status: "done" },
-            ];
+            const messages: ChatMessage[] = [{ id: newId(), role: "user", content: record.prompt ?? "", createdAt, status: "done" }];
             if (html) {
                 messages.push({ id: versionId, role: "assistant", content: "", lastHTML: html, status: "done", createdAt });
             }
@@ -157,8 +155,7 @@ export const getActiveVersion = (project: Project | null | undefined): ChatMessa
 };
 
 /** 当前生效的页面代码 */
-export const getActiveHtml = (project: Project | null | undefined): string =>
-    getActiveVersion(project)?.lastHTML ?? "";
+export const getActiveHtml = (project: Project | null | undefined): string => getActiveVersion(project)?.lastHTML ?? "";
 
 /** 所有可恢复的版本（带 HTML 的轮次），index 从 1 开始，用于展示 v1 / v2 */
 export const getVersions = (project: Project | null | undefined): Array<{ message: ChatMessage; version: number }> => {
@@ -216,9 +213,7 @@ export const useProjectStore = create<ProjectsState>()(
                 const record: ChatMessage = { ...message, id: newId(), createdAt: Date.now() };
                 set((state) => ({
                     projects: state.projects.map((item) =>
-                        item.id === projectId
-                            ? { ...item, messages: [...item.messages, record], updatedAt: Date.now() }
-                            : item,
+                        item.id === projectId ? { ...item, messages: [...item.messages, record], updatedAt: Date.now() } : item,
                     ),
                 }));
                 return record;
@@ -229,18 +224,14 @@ export const useProjectStore = create<ProjectsState>()(
                         item.id === projectId
                             ? {
                                   ...item,
-                                  messages: item.messages.map((msg) =>
-                                      msg.id === messageId ? { ...msg, ...patch } : msg,
-                                  ),
+                                  messages: item.messages.map((msg) => (msg.id === messageId ? { ...msg, ...patch } : msg)),
                               }
                             : item,
                     ),
                 })),
             updateProject: (projectId, patch) =>
                 set((state) => ({
-                    projects: state.projects.map((item) =>
-                        item.id === projectId ? { ...item, ...patch, updatedAt: Date.now() } : item,
-                    ),
+                    projects: state.projects.map((item) => (item.id === projectId ? { ...item, ...patch, updatedAt: Date.now() } : item)),
                 })),
             restoreVersion: (projectId, messageId) =>
                 set((state) => ({
