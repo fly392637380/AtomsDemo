@@ -3,11 +3,41 @@ import ChatPanel from "./ChatPanel";
 import NewProjectModal from "./NewProjectModal";
 import PreviewPanel from "./PreviewPanel";
 import { PreviewTab } from "./types";
-import { useProjectStore } from "@/store/projectStore";
+import { Project, getActiveHtml, getActiveVersion, useProjectStore } from "@/store/projectStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { sendChat } from "@/api/aiReq";
 import { ChatTurn } from "@/api/aiType";
+import { clearAppStorage } from "@/utils/storageBridge";
 import Toast from "./Toast";
+
+/** 历史版本在发给模型时替换成的占位符，用于压缩超长上下文 */
+const HISTORY_HTML_PLACEHOLDER = "历史HTML";
+
+/**
+ * 把项目的消息列表压缩成发给模型的对话。
+ * 规则：只有当前版本的代码保留全文，其余带代码的轮次替换为占位符；
+ * 没有代码的轮次保持原样。
+ */
+const buildHistory = (project: Project, extraUserText?: string): ChatTurn[] => {
+    const activeId = getActiveVersion(project)?.id ?? null;
+
+    const turns: ChatTurn[] = project.messages.map((msg) => {
+        if (msg.role === "user") {
+            return { role: "user" as const, content: msg.content };
+        }
+        const parts: string[] = [];
+        if (msg.content.trim()) parts.push(msg.content.trim());
+
+        if (msg.lastHTML) {
+            const code = msg.id === activeId ? msg.lastHTML : HISTORY_HTML_PLACEHOLDER;
+            parts.push(`【${msg.id === activeId ? "当前页面代码" : "历史版本"}】\n${code}`);
+        }
+        return { role: "assistant" as const, content: parts.join("\n\n") || "（本轮未产出内容）" };
+    });
+
+    if (extraUserText !== undefined) turns.push({ role: "user", content: extraUserText });
+    return turns;
+};
 
 const Main = () => {
     const projects = useProjectStore((s) => s.projects);
@@ -20,6 +50,8 @@ const Main = () => {
     const appendMessage = useProjectStore((s) => s.appendMessage);
     const updateMessage = useProjectStore((s) => s.updateMessage);
     const updateProject = useProjectStore((s) => s.updateProject);
+    const restoreVersion = useProjectStore((s) => s.restoreVersion);
+    const truncateAfter = useProjectStore((s) => s.truncateAfter);
     const apiKey = useSessionStore((s) => s.apiKey);
 
     const [tab, setTab] = useState<PreviewTab>("preview");
@@ -30,6 +62,8 @@ const Main = () => {
     const toastTimerRef = useRef<number | null>(null);
 
     const activeProject = projects.find((item) => item.id === activeId) ?? null;
+    const activeHtml = getActiveHtml(activeProject);
+    const activeVersion = getActiveVersion(activeProject);
 
     // 首次进入：接管旧版历史记录或写入演示项目
     useEffect(() => {
@@ -43,8 +77,8 @@ const Main = () => {
             .filter((item) => item.status === "generating")
             .forEach((item) =>
                 patch(item.id, {
-                    status: item.lastHTML ? "ready" : "failed",
-                    error: item.lastHTML ? undefined : "上次生成被中断（页面刷新或关闭），请重试",
+                    status: getActiveVersion(item) ? "ready" : "failed",
+                    error: getActiveVersion(item) ? undefined : "上次生成被中断（页面刷新或关闭），请重试",
                 }),
             );
     }, []);
@@ -66,10 +100,8 @@ const Main = () => {
     );
 
     /**
-     * 发送一轮对话：
-     * 1. 先把用户消息写入对话列表
-     * 2. 用「完整对话 + lastHTML」调用模型，强制返回 { answer, lastHTML }
-     * 3. 按规范落地：answer 存在则记录；lastHTML 非 null 则更新项目代码
+     * 发送一轮对话。
+     * 若当前正在查看历史版本，会先截断该版本之后的对话（分支），再从该版本继续。
      */
     const runChat = async (projectId: string, text: string) => {
         if (sendingRef.current) {
@@ -81,98 +113,74 @@ const Main = () => {
             return;
         }
 
-        const project = useProjectStore.getState().projects.find((item) => item.id === projectId);
-        if (!project) return;
+        const snapshot = useProjectStore.getState().projects.find((item) => item.id === projectId);
+        if (!snapshot) return;
 
         sendingRef.current = true;
         setSending(true);
 
-        // 用户消息先落库，保证上下文与界面一致
-        appendMessage(projectId, { role: "user", content: text, status: "done" });
-        const assistantPlaceholder = appendMessage(projectId, {
-            role: "assistant",
-            content: "",
-            status: "pending",
-        });
-        updateProject(projectId, { status: "generating", error: undefined });
+        // 查看历史版本时，从该版本分叉：丢弃之后的轮次
+        const viewingVersion = getActiveVersion(snapshot);
+        const isBranching = Boolean(
+            viewingVersion && snapshot.messages[snapshot.messages.length - 1]?.id !== viewingVersion.id,
+        );
+        if (isBranching && viewingVersion) {
+            console.log("[Chat] 从历史版本继续，截断后续对话:", viewingVersion.id);
+            truncateAfter(projectId, viewingVersion.id);
+        }
 
-        // 供模型使用的完整对话：已有历史 + 本轮用户消息
-        const history: ChatTurn[] = [
-            ...project.messages.map((msg) => ({
-                role: msg.role,
-                // 只有页面更新（无文案）的助手消息用占位描述，避免把空内容发给模型
-                content: msg.kind === "update" && !msg.content ? "（已更新页面代码）" : msg.content,
-            })),
-            { role: "user", content: text },
-        ];
+        // 用截断后的状态构建上下文，并压缩非当前版本的代码
+        const baseProject = useProjectStore.getState().projects.find((item) => item.id === projectId);
+        if (!baseProject) return;
+        const history = buildHistory(baseProject, text);
+
+        appendMessage(projectId, { role: "user", content: text, status: "done" });
+        const assistantPlaceholder = appendMessage(projectId, { role: "assistant", content: "", status: "pending" });
+        updateProject(projectId, { status: "generating", error: undefined });
+        if (isBranching) setTab("preview");
 
         try {
-            console.log("[Chat] 请求模型，历史条数:", history.length);
-            const result = await sendChat({
-                apiKey: apiKey.trim(),
-                history,
-                lastHTML: project.lastHTML,
-            });
+            console.log(`[Chat] 请求模型：${history.length} 条上下文，分支=${isBranching}`);
+            const result = await sendChat({ apiKey: apiKey.trim(), history });
 
             const hasAnswer = Boolean(result.answer);
             const hasHtml = result.lastHTML !== null;
 
-            // 按规范落地到对话与项目
-            if (hasAnswer && hasHtml) {
-                // 有文案 + 有代码：文字回答 + 标记代码更新
-                if (assistantPlaceholder) {
-                    updateMessage(projectId, assistantPlaceholder.id, {
-                        content: result.answer ?? "",
-                        kind: "chat",
-                        status: "done",
-                    });
-                }
-                appendMessage(projectId, {
-                    role: "assistant",
-                    content: "",
-                    kind: "update",
+            // 每个助手轮次保存自己的 { answer, lastHTML }
+            if (assistantPlaceholder) {
+                updateMessage(projectId, assistantPlaceholder.id, {
+                    content: result.answer ?? "",
                     status: "done",
+                    ...(hasHtml ? { lastHTML: result.lastHTML ?? undefined } : {}),
                 });
-            } else if (hasAnswer) {
-                // 纯闲聊 / 问答
-                if (assistantPlaceholder) {
-                    updateMessage(projectId, assistantPlaceholder.id, {
-                        content: result.answer ?? "",
-                        kind: "chat",
-                        status: "done",
-                    });
-                }
-            } else {
-                // 只有代码：助手侧记录标记为页面更新，不展示 html
-                if (assistantPlaceholder) {
-                    updateMessage(projectId, assistantPlaceholder.id, {
-                        content: "",
-                        kind: "update",
-                        status: "done",
-                    });
-                }
             }
 
             updateProject(projectId, {
-                ...(hasHtml ? { lastHTML: result.lastHTML ?? project.lastHTML } : {}),
-                status: hasHtml ? "ready" : project.lastHTML ? "ready" : "empty",
+                // 产出新版本时，把指针移到这一轮
+                ...(hasHtml && assistantPlaceholder ? { activeVersionId: assistantPlaceholder.id } : {}),
+                status: hasHtml ? "ready" : activeHtml ? "ready" : "empty",
                 error: undefined,
                 ...(hasHtml ? { previewUrl: `${Math.random().toString(36).slice(2, 6)}.demo` } : {}),
             });
 
             if (hasHtml) setTab("preview");
-            showToast(hasHtml ? "页面代码已更新" : "已回复");
+            showToast(
+                hasHtml
+                    ? isBranching
+                        ? "已从历史版本生成新版本"
+                        : "页面代码已更新"
+                    : hasAnswer
+                      ? "已回复"
+                      : "处理完成",
+            );
         } catch (error) {
             const message = error instanceof Error ? error.message : "处理失败，请稍后重试";
             console.error("[Chat] 失败:", message);
             if (assistantPlaceholder) {
-                updateMessage(projectId, assistantPlaceholder.id, {
-                    content: message,
-                    status: "failed",
-                });
+                updateMessage(projectId, assistantPlaceholder.id, { content: message, status: "failed" });
             }
             updateProject(projectId, {
-                status: project.lastHTML ? "ready" : "failed",
+                status: getActiveVersion(baseProject) ? "ready" : "failed",
                 error: message,
             });
             showToast(message);
@@ -188,6 +196,16 @@ const Main = () => {
             return;
         }
         void runChat(activeProject.id, text);
+    };
+
+    // 点击某一轮的历史版本，切换预览到该版本
+    const handleRestoreVersion = (messageId: string) => {
+        if (!activeProject) return;
+        if (activeProject.activeVersionId === messageId) return;
+        console.log("[Version] 恢复历史版本:", messageId);
+        restoreVersion(activeProject.id, messageId);
+        setTab("preview");
+        showToast("已切换到该历史版本");
     };
 
     const handleCreateProject = (name: string) => {
@@ -221,6 +239,8 @@ const Main = () => {
         if (!activeProject) return;
         console.log("[Project] 删除:", activeProject.id, activeProject.name);
         const name = activeProject.name;
+        // 一并清掉该生成页面的应用数据，避免 localStorage 里留下孤儿键
+        clearAppStorage(activeProject.id);
         deleteProject(activeProject.id);
         setTab("preview");
         showToast(`已删除项目「${name}」`);
@@ -231,24 +251,23 @@ const Main = () => {
             <ChatPanel
                 projects={projects}
                 activeProject={activeProject}
+                activeVersionId={activeVersion?.id ?? null}
                 onSelectProject={handleSelectProject}
                 onCreateProject={() => setModalOpen(true)}
+                onRestoreVersion={handleRestoreVersion}
                 onSend={handleSend}
                 sending={sending}
             />
             <PreviewPanel
                 project={activeProject}
+                activeHtml={activeHtml}
                 tab={tab}
                 onTabChange={setTab}
                 onRetry={handleRetry}
                 onDelete={handleDeleteProject}
                 onToast={showToast}
             />
-            <NewProjectModal
-                open={modalOpen}
-                onCancel={() => setModalOpen(false)}
-                onConfirm={handleCreateProject}
-            />
+            <NewProjectModal open={modalOpen} onCancel={() => setModalOpen(false)} onConfirm={handleCreateProject} />
             <Toast text={toast} />
         </div>
     );

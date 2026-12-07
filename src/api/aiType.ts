@@ -6,10 +6,11 @@ export type ChatTurn = {
 
 export type ChatParams = {
     apiKey: string;
-    /** 该项目完整时序对话（含本轮最新的用户消息） */
+    /**
+     * 完整对话历史（含本轮最新的用户消息）。
+     * 助手轮次里已按规则压缩：仅当前版本保留完整代码，历史版本替换为旧版本占位。
+     */
     history: ChatTurn[];
-    /** 当前生效的页面代码，随请求一并作为上下文 */
-    lastHTML: string;
 };
 
 /** 模型被强制要求的 JSON 结构 */

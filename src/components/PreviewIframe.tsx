@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LayoutTemplate, Loader2 } from "./icons";
 import { injectNavigationGuard } from "@/utils/previewGuard";
+import {
+    STORAGE_BRIDGE_MESSAGE,
+    clearAppStorageArea,
+    injectStorageBridge,
+    writeAppStorageEntry,
+} from "@/utils/storageBridge";
 
 /**
  * Demo 级沙箱策略：
@@ -20,9 +26,14 @@ type PreviewIframeProps = {
     sandbox?: string;
     emptyTitle?: string;
     emptyDescription?: string;
+    /**
+     * 存储命名空间（传项目 id）。开启后向页面注入 localStorage/sessionStorage 垫片，
+     * 数据按项目隔离并持久化到父页面，刷新后自动恢复。不传则不注入。
+     */
+    storageKey?: string;
 };
 
-// 通用 iframe 预览组件：负责 srcDoc 渲染、加载提示、空内容提示与导航兜底
+// 通用 iframe 预览组件：负责 srcDoc 渲染、加载提示、空内容提示、导航兜底与存储桥
 const PreviewIframe = ({
     html,
     title = "应用预览",
@@ -30,14 +41,52 @@ const PreviewIframe = ({
     sandbox = DEMO_IFRAME_SANDBOX,
     emptyTitle = "暂无预览内容",
     emptyDescription = "当前还没有可渲染的页面，生成完成后会自动显示在这里。",
+    storageKey,
 }: PreviewIframeProps) => {
     const isEmpty = useMemo(() => html.trim().length === 0, [html]);
-    // 渲染前注入导航保护，避免生成页的锚点/相对链接把 iframe 导航出 srcDoc
-    const guardedHtml = useMemo(() => injectNavigationGuard(html), [html]);
+    // 渲染前注入：存储桥要在页面脚本之前，导航守卫放在文档末尾
+    const guardedHtml = useMemo(() => {
+        const withStorage = storageKey ? injectStorageBridge(html, storageKey) : html;
+        return injectNavigationGuard(withStorage);
+    }, [html, storageKey]);
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [loading, setLoading] = useState(!isEmpty);
     // 每次 html 变化都重建 iframe，确保加载态重新出现且不残留上一个文档
     const [renderKey, setRenderKey] = useState(0);
+
+    // 接收生成页面的存储写入请求，落库到父页面
+    useEffect(() => {
+        if (!storageKey) return;
+
+        const handleMessage = (event: MessageEvent) => {
+            // opaque origin 下 event.origin 为 "null"，只能靠 source + projectId 双重校验
+            if (event.source !== iframeRef.current?.contentWindow) return;
+            const data = event.data as
+                | {
+                      type?: string;
+                      projectId?: string;
+                      area?: string;
+                      action?: string;
+                      key?: string | null;
+                      value?: string | null;
+                  }
+                | undefined;
+            if (!data || data.type !== STORAGE_BRIDGE_MESSAGE) return;
+            if (data.projectId !== storageKey) return;
+            if (data.area !== "local" && data.area !== "session") return;
+
+            if (data.action === "set" && typeof data.key === "string" && typeof data.value === "string") {
+                writeAppStorageEntry(storageKey, data.area, data.key, data.value);
+            } else if (data.action === "remove" && typeof data.key === "string") {
+                writeAppStorageEntry(storageKey, data.area, data.key, null);
+            } else if (data.action === "clear") {
+                clearAppStorageArea(storageKey, data.area);
+            }
+        };
+
+        window.addEventListener("message", handleMessage);
+        return () => window.removeEventListener("message", handleMessage);
+    }, [storageKey]);
 
     useEffect(() => {
         if (isEmpty) {

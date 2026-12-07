@@ -1,4 +1,5 @@
-1. akikey由用户在页面输入，随请求一起交给前端服务，服务**不保存、不内置、不托管任何 apiKey**，只做转发，消除 CORS。
-2. 本地开发：Vite `server.proxy` 转发，方便调试。
-3. 上线：只用 Nginx 反向代理，**不需要 Node 服务**，nginx文件也在本项目写好。
-4. 去掉当前的server目录的代理服务，简化代码，修改docker相关文件简化docker部署。
+# 开发历史版本恢复功能
+
+1. 去掉之前单独存一个lastHTML功能，现在每轮对话都存{answer:string,lastHTML:string}，以便于做历史版本恢复
+2. 用户可以点击某轮对话，回到该历史版本
+3. 也是为了防止超长上下文，把对话列表提交LLM时候，只保留最后一个有lastHTML对话轮的lastHTML，其他对话轮的lastHTML如果是空则保持，如果存在lastHTML则内容替换成"历史HTML"

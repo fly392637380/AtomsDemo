@@ -23,7 +23,13 @@ const RUNTIME_RULES = `【运行环境：非常重要】
 2. 绝对禁止使用 href="#xxx" 这类锚点链接做页面内跳转 —— 在 srcdoc 环境下会导致整个页面跳转空白。
 3. 需要页内跳转时，写 button/a 并绑定 JS 的 scrollIntoView，或直接切换显示的内容区块。
 4. 禁止使用相对路径链接（如 href="/about"、href="page.html"）和表单默认提交。
-5. 所有交互必须由页面内 JS 完成，不发起任何网络请求。
+5. 不发起任何网络请求（fetch / axios / XMLHttpRequest / WebSocket 一律禁止）。
+
+【数据持久化】
+1. 可以使用 localStorage 与 sessionStorage 保存用户数据，预览环境已按项目隔离并支持刷新后保留，请放心使用。
+2. 读取时必须容错：用 try/catch 包裹，并给 JSON.parse 提供默认值，避免脏数据导致整页脚本崩溃。
+3. 禁止使用 indexedDB、cookie、Service Worker —— 预览环境不支持，会导致报错或数据丢失。
+4. 如果应用是数据类（待办、记账、笔记、收藏等），请务必做持久化，并在界面上如实说明数据存放位置。
 
 【页面代码要求】
 1. 必须是一个完整的 HTML 文档，以 <!doctype html> 开头、以 </html> 结尾。
@@ -34,12 +40,15 @@ const RUNTIME_RULES = `【运行环境：非常重要】
 6. 使用响应式布局，1440px 桌面与 390px 移动端均正常显示；中文需求用中文文案。
 7. 多页面需求：每个页面都要有真实内容，用 JS 切换显示并高亮当前导航项。`;
 
-const buildSystemPrompt = (lastHTML: string) => `你是一名资深前端工程师兼 UI 设计师，通过多轮对话帮用户构建网页应用。
+const buildSystemPrompt = () => `你是一名资深前端工程师兼 UI 设计师，通过多轮对话帮用户构建网页应用。
 
 ${RUNTIME_RULES}
 
-【当前项目已有代码】
-${lastHTML.trim() ? `用户当前项目已有页面，现有完整代码如下，请在此基础上按新要求修改：\n\n${lastHTML}` : "用户当前项目还没有生成过页面。"}
+【对话历史中的页面代码】
+助手的历史消息里可能出现页面代码区块：
+- 标注【当前页面代码】的是当前生效版本，请在此基础上按用户新要求修改；
+- 标注【历史HTML】的只是更早版本，内容已被省略以节省上下文，不要据此还原代码；
+- 如果历史里没有任何页面代码区块，说明这是首次生成。
 
 【输出格式：必须严格遵守】
 你必须只输出一个 JSON 对象，不允许输出任何其它文字，不允许使用 markdown 代码块标记。
@@ -48,7 +57,7 @@ JSON 结构固定为：
 
 字段规则：
 1. 纯闲聊、文字问答、咨询：只填充 answer 为你的回答文本，lastHTML 必须是 null。
-2. 需要生成或修改页面：lastHTML 必须是更新后的完整页面代码字符串；如果有配套说明文字，可以同时填充 answer，否则 answer 为 null。
+2. 需要生成或修改页面：lastHTML 必须是本轮产出的完整页面代码字符串；如果有配套说明文字，可以同时填充 answer，否则 answer 为 null。
 3. lastHTML 为字符串时，必须包含完整 HTML（转义为合法 JSON 字符串），不要只给片段或 diff。
 4. 用户没有明确要求改动的部分，保持原有设计、文案与交互不变。
 5. 只输出 JSON，不要在 JSON 前后添加任何解释。`;
@@ -75,7 +84,6 @@ const buildMessages = (history: ChatParams["history"]) => {
 const requestOnce = async (
     apiKey: string,
     history: ChatParams["history"],
-    lastHTML: string,
     withRetryHint: boolean,
 ): Promise<string> => {
     const messages = buildMessages(history);
@@ -92,7 +100,7 @@ const requestOnce = async (
             temperature: 0.7,
             // 关闭思考，否则 token 会被思考内容占满
             thinking: { type: "disabled" },
-            system: buildSystemPrompt(lastHTML),
+            system: buildSystemPrompt(),
             messages,
         },
         {
@@ -166,11 +174,11 @@ export const parseChatResult = (raw: string): ChatResult | null => {
     return { answer: answerText, lastHTML: html };
 };
 
-export const sendChat = async ({ apiKey, history, lastHTML }: ChatParams): Promise<ChatResult> => {
+export const sendChat = async ({ apiKey, history }: ChatParams): Promise<ChatResult> => {
     let attempts = 0;
     try {
         while (attempts < MAX_PARSE_ATTEMPTS) {
-            const raw = await requestOnce(apiKey, history, lastHTML, attempts > 0);
+            const raw = await requestOnce(apiKey, history, attempts > 0);
             const parsed = parseChatResult(raw);
             if (parsed) {
                 console.log(`[AI] 对话成功（第 ${attempts + 1} 次请求）`);

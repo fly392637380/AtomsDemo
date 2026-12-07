@@ -1,38 +1,71 @@
-import { useEffect, useRef, useState } from "react";
-import { ChatMessage, Project } from "@/store/projectStore";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChatMessage, Project, getVersions } from "@/store/projectStore";
 import { formatRelativeTime } from "@/utils/datetime";
-import { ArrowUp, ChevronDown, Loader2, Plus, Sparkles } from "@/components/icons";
+import { ArrowUp, ChevronDown, Loader2, Plus, RotateCw, Sparkles } from "@/components/icons";
 
 type ChatPanelProps = {
     projects: Project[];
     activeProject: Project | null;
+    /** 当前生效的版本消息 id */
+    activeVersionId: string | null;
     onSelectProject: (id: string) => void;
     onCreateProject: () => void;
+    /** 点击历史版本，切换预览到该版本 */
+    onRestoreVersion: (messageId: string) => void;
     onSend: (text: string) => void;
     sending: boolean;
 };
 
-// 助手侧"页面已更新"的友好提示：不展示 html，只标记代码已更新
-const UpdateNotice = ({ status }: { status?: ChatMessage["status"] }) => (
-    <span
-        className={`inline-flex items-center gap-5 rounded-full px-9 py-4 text-[9px] ${
-            status === "pending"
-                ? "bg-accent/10 text-accent/80"
-                : status === "failed"
-                  ? "bg-red-400/10 text-red-300/80"
-                  : "bg-accent/10 text-accent/90"
-        }`}
-    >
-        {status === "pending" ? <Loader2 size={9} className="animate-spin" /> : <Sparkles size={9} />}
-        {status === "pending" ? "正在更新代码…" : status === "failed" ? "更新失败" : "更新代码"}
-    </span>
-);
+type VersionInfo = { version: number; isActive: boolean };
 
-const MessageBubble = ({ message }: { message: ChatMessage }) => {
+// 版本徽标：显示 v1/v2 序号，非当前版本可点击恢复
+const VersionChip = ({
+    info,
+    disabled,
+    onRestore,
+}: {
+    info: VersionInfo;
+    disabled: boolean;
+    onRestore: () => void;
+}) => {
+    const base =
+        "inline-flex items-center gap-5 rounded-full px-9 py-4 text-[9px] transition-colors border";
+    if (info.isActive) {
+        return (
+            <span className={`${base} bg-accent/15 text-accent border-accent/30`}>
+                <Sparkles size={9} />
+                v{info.version} · 当前版本
+            </span>
+        );
+    }
+    return (
+        <button
+            type="button"
+            onClick={onRestore}
+            disabled={disabled}
+            title={`恢复到 v${info.version}`}
+            className={`${base} bg-elevated text-muted/80 border-line hover:text-accent hover:border-accent/40 disabled:opacity-40 disabled:cursor-not-allowed`}
+        >
+            <RotateCw size={9} />
+            v{info.version} · 恢复此版本
+        </button>
+    );
+};
+
+const MessageBubble = ({
+    message,
+    versionInfo,
+    restoreDisabled,
+    onRestore,
+}: {
+    message: ChatMessage;
+    versionInfo?: VersionInfo;
+    restoreDisabled: boolean;
+    onRestore: (messageId: string) => void;
+}) => {
     const isUser = message.role === "user";
     const isPending = message.status === "pending";
     const isFailed = message.status === "failed";
-    const isUpdate = message.kind === "update";
 
     return (
         <div className={`flex gap-9 ${isUser ? "justify-end" : "justify-start"}`}>
@@ -42,8 +75,8 @@ const MessageBubble = ({ message }: { message: ChatMessage }) => {
                 </span>
             )}
             <div className={`max-w-[84%] ${isUser ? "" : "flex flex-col items-start gap-5"}`}>
-                {/* 仅当有实际文案时才渲染气泡 */}
-                {(isUser || !isUpdate || isFailed) && (
+                {/* 有文案时才渲染气泡（纯代码轮次只显示版本徽标） */}
+                {(isUser || message.content.trim().length > 0) && (
                     <div
                         className={`rounded-xl px-11 py-8 text-[11px] leading-[1.8] whitespace-pre-wrap break-words ${
                             isUser
@@ -56,7 +89,13 @@ const MessageBubble = ({ message }: { message: ChatMessage }) => {
                         {message.content}
                     </div>
                 )}
-                {!isUser && isUpdate && <UpdateNotice status={message.status} />}
+                {!isUser && versionInfo && (
+                    <VersionChip
+                        info={versionInfo}
+                        disabled={restoreDisabled}
+                        onRestore={() => onRestore(message.id)}
+                    />
+                )}
             </div>
         </div>
     );
@@ -66,8 +105,10 @@ const MessageBubble = ({ message }: { message: ChatMessage }) => {
 const ChatPanel = ({
     projects,
     activeProject,
+    activeVersionId,
     onSelectProject,
     onCreateProject,
+    onRestoreVersion,
     onSend,
     sending,
 }: ChatPanelProps) => {
@@ -75,6 +116,15 @@ const ChatPanel = ({
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const listRef = useRef<HTMLDivElement>(null);
     const canSend = input.trim().length > 0 && !sending && Boolean(activeProject);
+
+    // messageId -> { version, isActive }，用于渲染版本徽标
+    const versionMap = useMemo(() => {
+        const map = new Map<string, VersionInfo>();
+        getVersions(activeProject).forEach(({ message, version }) => {
+            map.set(message.id, { version, isActive: message.id === activeVersionId });
+        });
+        return map;
+    }, [activeProject, activeVersionId]);
 
     // 新消息后自动滚到底部
     useEffect(() => {
@@ -209,7 +259,13 @@ const ChatPanel = ({
                 ) : (
                     <div className="flex flex-col gap-12">
                         {messages.map((message) => (
-                            <MessageBubble key={message.id} message={message} />
+                            <MessageBubble
+                                key={message.id}
+                                message={message}
+                                versionInfo={versionMap.get(message.id)}
+                                restoreDisabled={sending}
+                                onRestore={onRestoreVersion}
+                            />
                         ))}
                     </div>
                 )}

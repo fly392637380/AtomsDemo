@@ -11,6 +11,8 @@ import { Code2, Download, LayoutTemplate, Monitor, Smartphone, Tablet, Trash2 } 
 
 type PreviewPanelProps = {
     project: Project | null;
+    /** 当前生效版本的页面代码 */
+    activeHtml: string;
     tab: PreviewTab;
     onTabChange: (tab: PreviewTab) => void;
     onRetry: () => void;
@@ -24,23 +26,23 @@ const DEVICE_OPTIONS: { key: DeviceMode; icon: typeof Monitor; label: string }[]
     { key: "mobile", icon: Smartphone, label: "手机" },
 ];
 
-// 右侧：预览 / 代码双标签，状态由项目的 lastHTML 与 status 推导
-const PreviewPanel = ({ project, tab, onTabChange, onRetry, onDelete, onToast }: PreviewPanelProps) => {
+// 右侧：预览 / 代码双标签，内容来自当前生效版本（activeHtml）
+const PreviewPanel = ({ project, activeHtml, tab, onTabChange, onRetry, onDelete, onToast }: PreviewPanelProps) => {
     const [device, setDevice] = useState<DeviceMode>("desktop");
     const [previewKey, setPreviewKey] = useState(0);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const isBusy = project?.status === "generating";
-    const isReady = Boolean(project?.lastHTML) && project?.status !== "failed";
+    const isReady = Boolean(activeHtml) && project?.status !== "failed";
     const isError = project?.status === "failed";
-    const exportable = canExport(project?.lastHTML);
+    const exportable = canExport(activeHtml);
 
     const handleExport = () => {
         if (!project || !exportable) {
             onToast("当前没有可导出的页面代码");
             return;
         }
-        downloadHtml(project.lastHTML, project.name);
-        console.log("[Export] 导出:", project.name, project.lastHTML.length);
+        downloadHtml(activeHtml, project.name);
+        console.log("[Export] 导出:", project.name, activeHtml.length);
         onToast("已导出 HTML 文件");
     };
 
@@ -73,7 +75,7 @@ const PreviewPanel = ({ project, tab, onTabChange, onRetry, onDelete, onToast }:
         if (tab === "code") {
             if (isBusy) return <CodeSkeleton />;
             if (isReady) {
-                return <CodeView html={project?.lastHTML ?? ""} title={project?.name ?? "App"} onCopy={handleCopy} />;
+                return <CodeView html={activeHtml} title={project?.name ?? "App"} onCopy={handleCopy} />;
             }
             if (isError) {
                 return (
@@ -89,8 +91,9 @@ const PreviewPanel = ({ project, tab, onTabChange, onRetry, onDelete, onToast }:
                 <PreviewCanvas
                     key={`${project?.id ?? "preview"}-${previewKey}`}
                     url={previewUrl}
-                    html={project?.lastHTML ?? ""}
+                    html={activeHtml}
                     device={device}
+                    storageKey={project?.id}
                     onRefresh={() => {
                         console.log("[Preview] 刷新预览");
                         setPreviewKey((k) => k + 1);

@@ -20,9 +20,7 @@ const TopBar = () => {
                     <span className="grid place-items-center w-30 h-30 rounded-lg bg-white text-black">
                         <AtomsMark size={19} />
                     </span>
-                    <span className="text-[13.5px] font-semibold tracking-[0.02em] text-white whitespace-nowrap">
-                        Atoms Demo
-                    </span>
+                    <span className="text-[13.5px] font-semibold tracking-[0.02em] text-white whitespace-nowrap">Atoms Demo</span>
                     <span className="hidden sm:inline-flex items-center h-19 px-7 rounded-full border border-line text-[9.5px] tracking-[0.14em] uppercase text-muted">
                         Beta
                     </span>
@@ -34,8 +32,9 @@ const TopBar = () => {
             </div>
 
             <div className="flex items-center gap-12">
+                <div>deepseek APIKey：</div>
                 <label className="hidden md:flex items-center gap-7 h-32 pl-10 pr-6 rounded-lg bg-elevated border border-line focus-within:border-accent/60 transition-colors">
-                    <KeyRound size={13} className="text-muted shrink-0" />
+                    <KeyRound size={20} className="text-muted shrink-0" />
                     <input
                         type={visible ? "text" : "password"}
                         value={apiKey}
@@ -43,7 +42,7 @@ const TopBar = () => {
                         placeholder="输入 API Key"
                         autoComplete="off"
                         spellCheck={false}
-                        className="w-190 bg-transparent outline-none text-[11.5px] text-white placeholder:text-muted/70 tracking-[0.02em]"
+                        className="w-300 bg-transparent outline-none text-[11.5px] text-white placeholder:text-muted/70 tracking-[0.02em]"
                     />
                     <button
                         type="button"

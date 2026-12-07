@@ -12,12 +12,14 @@ type PreviewCanvasProps = {
     url: string;
     html: string;
     device: DeviceMode;
+    /** 项目 id，用于给生成页面注入按项目隔离的存储桥 */
+    storageKey?: string;
     onRefresh: () => void;
     onOpenExternal: () => void;
 };
 
 // iframe 容器：srcDoc 渲染持久化保存的 HTML + 设备宽度切换
-const PreviewCanvas = ({ url, html, device, onRefresh, onOpenExternal }: PreviewCanvasProps) => {
+const PreviewCanvas = ({ url, html, device, storageKey, onRefresh, onOpenExternal }: PreviewCanvasProps) => {
     return (
         <div className={`h-full mx-auto flex flex-col transition-[width] duration-300 ${DEVICE_WIDTH[device]}`}>
             <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-line bg-[#0a0a0c] shadow-[0_28px_70px_rgba(0,0,0,0.55)] flex flex-col">
@@ -54,6 +56,7 @@ const PreviewCanvas = ({ url, html, device, onRefresh, onOpenExternal }: Preview
                     html={html}
                     title={`${url} 应用预览`}
                     emptyTitle="该记录暂无 HTML 产物"
+                    storageKey={storageKey}
                     className="w-full flex-1 min-h-0"
                 />
             </div>
